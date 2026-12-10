@@ -40,13 +40,21 @@ const callTool = async (z, name, args) => {
   if (message.error) {
     throw new z.errors.Error(message.error.message || 'MCP error', 'McpError', response.status);
   }
-  const content = (message.result && message.result.content) || [];
-  const text = content.length && content[0].type === 'text' ? content[0].text : '';
-  if (message.result && message.result.isError) {
+  const result = message.result || {};
+  const text = (result.content || [])
+    .filter((c) => c.type === 'text')
+    .map((c) => c.text)
+    .join('');
+  if (result.isError) {
     if (/^No episode\b|not found/i.test(text)) return null;
     throw new z.errors.Error(text || 'The Chain of Thought server reported an error.', 'ToolError', response.status);
   }
-  return JSON.parse(text);
+  if (result.structuredContent && typeof result.structuredContent === 'object') return result.structuredContent;
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    throw new z.errors.Error(`Unexpected response from the Chain of Thought server for ${name}.`, 'BadResponse', response.status);
+  }
 };
 
 module.exports = { MCP_URL, parseBody, callTool };

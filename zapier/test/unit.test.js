@@ -40,7 +40,7 @@ test('episodeDetail flattens chapters and links', () => {
   assert.deepEqual([d.url, d.youtube_url, d.audio_url], ['p', 'y', 'a']);
 });
 
-const { toLimit, toEpisodeNumber } = require('../lib/input');
+const { toLimit, toEpisodeNumber, toSlug } = require('../lib/input');
 
 test('toLimit parses strings and clamps to 1-20', () => {
   assert.equal(toLimit('3'), 3);
@@ -50,8 +50,19 @@ test('toLimit parses strings and clamps to 1-20', () => {
   assert.equal(toLimit('0'), 1);
 });
 
-test('toEpisodeNumber ignores blanks', () => {
+test('toEpisodeNumber accepts clean numbers and blanks only', () => {
   assert.equal(toEpisodeNumber(' 86 '), 86);
+  assert.equal(toEpisodeNumber(86), 86);
   assert.equal(toEpisodeNumber(''), undefined);
   assert.equal(toEpisodeNumber(null), undefined);
+  for (const bad of ['86abc', '86.5', 'Episode 86', '0', '-3', '123456']) {
+    assert.throws(() => toEpisodeNumber(bad), /not an episode number/, bad);
+  }
+});
+
+test('toSlug extracts the slug from an episode URL', () => {
+  assert.equal(toSlug('https://chainofthought.show/podcast/86-some-slug/'), '86-some-slug');
+  assert.equal(toSlug('https://chainofthought.show/podcast/86-some-slug/#t-28'), '86-some-slug');
+  assert.equal(toSlug('https://chainofthought.show/podcast/86-some-slug?x=1'), '86-some-slug');
+  assert.equal(toSlug(' 86-some-slug '), '86-some-slug');
 });

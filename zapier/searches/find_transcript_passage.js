@@ -6,7 +6,12 @@ const { passage } = require('../lib/shape');
 
 const perform = async (z, bundle) => {
   const args = { query: bundle.inputData.query, limit: toLimit(bundle.inputData.limit) };
-  const episode = toEpisodeNumber(bundle.inputData.episode);
+  let episode;
+  try {
+    episode = toEpisodeNumber(bundle.inputData.episode);
+  } catch (err) {
+    throw new z.errors.Error(err.message, 'InvalidInput', 400);
+  }
   if (episode) args.episode = episode;
   const result = await callTool(z, 'search_transcripts', args);
   return ((result && result.results) || []).map(passage);

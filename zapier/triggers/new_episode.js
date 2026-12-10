@@ -1,6 +1,9 @@
 'use strict';
 
 const CORPUS_URL = 'https://chainofthought.show/corpus.json';
+// Zapier dedupes polled items by id and records the first poll without firing,
+// so returning the newest few is enough to catch every new episode.
+const RECENT = 25;
 
 const perform = async (z) => {
   const response = await z.request({ url: CORPUS_URL });
@@ -17,7 +20,8 @@ const perform = async (z) => {
       json_url: e.json,
       has_transcript: Boolean(e.hasTranscript),
     }))
-    .sort((a, b) => b.episode - a.episode);
+    .sort((a, b) => b.episode - a.episode)
+    .slice(0, RECENT);
 };
 
 const sample = {
