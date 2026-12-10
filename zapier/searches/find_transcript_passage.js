@@ -1,11 +1,17 @@
 'use strict';
 
 const { callTool } = require('../lib/mcp');
-const { toLimit, toEpisodeNumber } = require('../lib/input');
+const { toLimit, toEpisodeNumber, toQuery } = require('../lib/input');
 const { passage } = require('../lib/shape');
 
 const perform = async (z, bundle) => {
-  const args = { query: bundle.inputData.query, limit: toLimit(bundle.inputData.limit) };
+  let query;
+  try {
+    query = toQuery(bundle.inputData.query);
+  } catch (err) {
+    throw new z.errors.Error(err.message, 'InvalidInput', 400);
+  }
+  const args = { query, limit: toLimit(bundle.inputData.limit) };
   let episode;
   try {
     episode = toEpisodeNumber(bundle.inputData.episode);
@@ -14,7 +20,7 @@ const perform = async (z, bundle) => {
   }
   if (episode) args.episode = episode;
   const result = await callTool(z, 'search_transcripts', args);
-  return ((result && result.results) || []).map(passage);
+  return ((result && result.results) || []).filter((r) => Number.isInteger(r.episode) && r.segment_index != null).map(passage);
 };
 
 module.exports = {

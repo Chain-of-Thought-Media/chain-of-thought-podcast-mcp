@@ -28,11 +28,26 @@ const toSlug = (value) => {
 
 // get_episode's lookup: a URL or bare slug (`86-some-title`) goes by slug, a
 // number by number; anything else throws the number error.
+const EPISODE_SLUG = /^\d+-[a-z0-9-]+$/i;
+
 const toEpisodeLookup = (value) => {
   const s = String(value ?? '').trim();
-  if (/^https?:\/\//i.test(s) || s.includes('/podcast/')) return { slug: toSlug(s) };
-  if (/^\d+-[a-z0-9-]+$/i.test(s)) return { slug: s };
+  if (/^https?:\/\//i.test(s) || s.includes('/podcast/')) {
+    const slug = toSlug(s);
+    if (!/^https?:\/\/(www\.)?chainofthought\.show\/podcast\//i.test(s) || !EPISODE_SLUG.test(slug)) {
+      throw new Error(`"${s}" is not a chainofthought.show episode URL.`);
+    }
+    return { slug };
+  }
+  if (EPISODE_SLUG.test(s)) return { slug: s };
   return { episode: toEpisodeNumber(s) };
 };
 
-module.exports = { toLimit, toEpisodeNumber, toSlug, toEpisodeLookup };
+// A required search term, trimmed; blank throws.
+const toQuery = (value) => {
+  const s = String(value ?? '').trim();
+  if (s === '') throw new Error('Enter search terms.');
+  return s.slice(0, 200);
+};
+
+module.exports = { toLimit, toEpisodeNumber, toSlug, toEpisodeLookup, toQuery };

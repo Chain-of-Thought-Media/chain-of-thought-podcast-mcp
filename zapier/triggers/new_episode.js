@@ -15,13 +15,14 @@ const perform = async (z) => {
       episode: e.episode,
       season: e.season,
       title: e.title,
-      published_at: e.publishedAt,
+      published_at: typeof e.publishedAt === 'string' ? e.publishedAt : '',
       guests: (e.guests || []).join(', '),
       url: e.canonicalUrl,
       json_url: e.json,
       has_transcript: Boolean(e.hasTranscript),
     }))
-    .sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)) || b.episode - a.episode);
+    .filter((e) => Number.isInteger(e.episode))
+    .sort((a, b) => (b.published_at || '').localeCompare(a.published_at || '') || b.episode - a.episode);
 };
 
 const sample = {

@@ -13,10 +13,10 @@ const perform = async (z, bundle) => {
   try {
     args = toEpisodeLookup(value);
   } catch (err) {
-    throw new z.errors.Error(`${err.message} Or paste the episode's chainofthought.show URL.`, 'InvalidInput', 400);
+    throw new z.errors.Error(`${err.message} Use an episode number such as 86, or an episode's chainofthought.show URL.`, 'InvalidInput', 400);
   }
   const result = await callTool(z, 'get_episode', args);
-  return result ? [episodeDetail(result)] : [];
+  return result && Number.isInteger(result.episode) ? [episodeDetail(result)] : [];
 };
 module.exports = {
   key: 'get_episode',

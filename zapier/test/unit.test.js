@@ -40,7 +40,7 @@ test('episodeDetail flattens chapters and links', () => {
   assert.deepEqual([d.url, d.youtube_url, d.audio_url], ['p', 'y', 'a']);
 });
 
-const { toLimit, toEpisodeNumber, toSlug, toEpisodeLookup } = require('../lib/input');
+const { toLimit, toEpisodeNumber, toSlug, toEpisodeLookup, toQuery } = require('../lib/input');
 const { NO_EPISODE } = require('../lib/mcp');
 
 test('toLimit parses strings and clamps to 1-20', () => {
@@ -83,4 +83,16 @@ test('NO_EPISODE matches only the server\'s missing-episode message', () => {
   assert.match('No episode with slug no-such-slug.', NO_EPISODE);
   assert.doesNotMatch('Index not found', NO_EPISODE);
   assert.doesNotMatch('Database error: No episode table', NO_EPISODE);
+});
+
+test('toEpisodeLookup rejects URLs that are not episode pages', () => {
+  for (const bad of ['https://chainofthought.show/podcast/', 'https://example.com/podcast/86-a-b/', 'https://chainofthought.show/essays/x/']) {
+    assert.throws(() => toEpisodeLookup(bad), /not (a chainofthought\.show episode URL|an episode number)/, bad);
+  }
+});
+
+test('toQuery trims and rejects blanks', () => {
+  assert.equal(toQuery('  GraphRAG '), 'GraphRAG');
+  assert.throws(() => toQuery('   '), /Enter search terms/);
+  assert.throws(() => toQuery(undefined), /Enter search terms/);
 });

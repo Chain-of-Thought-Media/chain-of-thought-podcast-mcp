@@ -1,15 +1,21 @@
 'use strict';
 
 const { callTool } = require('../lib/mcp');
-const { toLimit } = require('../lib/input');
+const { toLimit, toQuery } = require('../lib/input');
 const { episodeSummary } = require('../lib/shape');
 
 const perform = async (z, bundle) => {
+  let query;
+  try {
+    query = toQuery(bundle.inputData.query);
+  } catch (err) {
+    throw new z.errors.Error(err.message, 'InvalidInput', 400);
+  }
   const result = await callTool(z, 'search_episodes', {
-    query: bundle.inputData.query,
+    query,
     limit: toLimit(bundle.inputData.limit),
   });
-  return ((result && result.results) || []).map(episodeSummary);
+  return ((result && result.results) || []).filter((r) => Number.isInteger(r.episode)).map(episodeSummary);
 };
 
 module.exports = {
