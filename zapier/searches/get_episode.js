@@ -2,7 +2,7 @@
 
 const { callTool } = require('../lib/mcp');
 const { episodeDetail } = require('../lib/shape');
-const { toEpisodeNumber, toSlug } = require('../lib/input');
+const { toEpisodeLookup } = require('../lib/input');
 
 const perform = async (z, bundle) => {
   const value = String(bundle.inputData.episode ?? '').trim();
@@ -10,14 +10,10 @@ const perform = async (z, bundle) => {
     throw new z.errors.Error('Enter an episode number (such as 86) or a chainofthought.show episode URL.', 'InvalidInput', 400);
   }
   let args;
-  if (/^\d+$/.test(value)) {
-    try {
-      args = { episode: toEpisodeNumber(value) };
-    } catch (err) {
-      throw new z.errors.Error(err.message, 'InvalidInput', 400);
-    }
-  } else {
-    args = { slug: toSlug(value) };
+  try {
+    args = toEpisodeLookup(value);
+  } catch (err) {
+    throw new z.errors.Error(`${err.message} Or paste the episode's chainofthought.show URL.`, 'InvalidInput', 400);
   }
   const result = await callTool(z, 'get_episode', args);
   return result ? [episodeDetail(result)] : [];

@@ -1,9 +1,10 @@
 'use strict';
 
 const CORPUS_URL = 'https://chainofthought.show/corpus.json';
-// Zapier dedupes polled items by id and records the first poll without firing,
-// so returning the newest few is enough to catch every new episode.
-const RECENT = 25;
+// Returns every episode, newest published first. Zapier dedupes polled items
+// by id and records the first poll without firing, so only episodes it hasn't
+// seen fire, including a backfilled one with a lower number. The manifest is
+// small (one row per episode).
 
 const perform = async (z) => {
   const response = await z.request({ url: CORPUS_URL });
@@ -20,8 +21,7 @@ const perform = async (z) => {
       json_url: e.json,
       has_transcript: Boolean(e.hasTranscript),
     }))
-    .sort((a, b) => b.episode - a.episode)
-    .slice(0, RECENT);
+    .sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)) || b.episode - a.episode);
 };
 
 const sample = {

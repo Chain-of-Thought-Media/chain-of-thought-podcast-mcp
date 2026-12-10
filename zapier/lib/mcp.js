@@ -18,9 +18,13 @@ const parseBody = (text) => {
   return JSON.parse(data);
 };
 
-// Returns the tool's parsed JSON payload. A tool-level error (isError) whose
-// message says nothing matched returns null so searches can report "no result";
-// anything else throws so Zapier shows the error.
+// The server's messages for an episode number or slug it doesn't have:
+// "No episode 92. Episodes run from 1 to 91." and "No episode with slug x."
+// Only these forms map to "no result"; every other tool error throws.
+const NO_EPISODE = /^No episode (\d+|with slug \S+)\.( |$)/;
+
+// Returns the tool's parsed JSON payload, or null when the server says the
+// requested episode doesn't exist.
 const callTool = async (z, name, args) => {
   const response = await z.request({
     url: MCP_URL,
@@ -46,7 +50,7 @@ const callTool = async (z, name, args) => {
     .map((c) => c.text)
     .join('');
   if (result.isError) {
-    if (/^No episode\b|not found/i.test(text)) return null;
+    if (NO_EPISODE.test(text)) return null;
     throw new z.errors.Error(text || 'The Chain of Thought server reported an error.', 'ToolError', response.status);
   }
   if (result.structuredContent && typeof result.structuredContent === 'object') return result.structuredContent;
@@ -57,4 +61,4 @@ const callTool = async (z, name, args) => {
   }
 };
 
-module.exports = { MCP_URL, parseBody, callTool };
+module.exports = { MCP_URL, NO_EPISODE, parseBody, callTool };

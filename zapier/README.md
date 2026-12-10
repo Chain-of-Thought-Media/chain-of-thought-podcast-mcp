@@ -4,7 +4,7 @@ A [Zapier](https://zapier.com) integration for the [Chain of Thought](https://ch
 
 | Type | Key | What it does |
 |---|---|---|
-| Trigger | `new_episode` | Fires when a new episode is published. Polls `https://chainofthought.show/corpus.json` and returns the 25 newest; Zapier dedupes by episode number. |
+| Trigger | `new_episode` | Fires when a new episode is published. Polls `https://chainofthought.show/corpus.json` (all episodes, newest published first); Zapier dedupes by episode number. |
 | Search | `find_episode` | Episodes matching a topic, guest, company, title or chapter (`search_episodes`). |
 | Search | `find_transcript_passage` | Transcript passages, each with a link to that moment (`search_transcripts`). |
 | Search | `get_episode` | One episode by number or URL, with summary, chapters and listen links (`get_episode`). |
@@ -14,8 +14,8 @@ A [Zapier](https://zapier.com) integration for the [Chain of Thought](https://ch
 ```sh
 cd zapier
 npm install
-npm test                                   # unit tests
-npm run test:live                          # read-only calls to the live server through Zapier's app tester
+npm test                                   # unit tests (also run in CI)
+npm run test:live                          # read-only calls to the live server (manual)
 npx zapier-platform-cli@19.3.0 validate    # structure + Zapier's publishing checks
 npx zapier-platform-cli@19.3.0 push        # needs `zapier-platform login` first
 ```

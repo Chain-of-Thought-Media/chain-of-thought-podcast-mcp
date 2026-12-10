@@ -40,7 +40,8 @@ test('episodeDetail flattens chapters and links', () => {
   assert.deepEqual([d.url, d.youtube_url, d.audio_url], ['p', 'y', 'a']);
 });
 
-const { toLimit, toEpisodeNumber, toSlug } = require('../lib/input');
+const { toLimit, toEpisodeNumber, toSlug, toEpisodeLookup } = require('../lib/input');
+const { NO_EPISODE } = require('../lib/mcp');
 
 test('toLimit parses strings and clamps to 1-20', () => {
   assert.equal(toLimit('3'), 3);
@@ -48,6 +49,7 @@ test('toLimit parses strings and clamps to 1-20', () => {
   assert.equal(toLimit(undefined), 8);
   assert.equal(toLimit('50'), 20);
   assert.equal(toLimit('0'), 1);
+  for (const bad of ['abc', '0abc', '-5abc', '3.9', '-2']) assert.equal(toLimit(bad), 8, bad);
 });
 
 test('toEpisodeNumber accepts clean numbers and blanks only', () => {
@@ -65,4 +67,20 @@ test('toSlug extracts the slug from an episode URL', () => {
   assert.equal(toSlug('https://chainofthought.show/podcast/86-some-slug/#t-28'), '86-some-slug');
   assert.equal(toSlug('https://chainofthought.show/podcast/86-some-slug?x=1'), '86-some-slug');
   assert.equal(toSlug(' 86-some-slug '), '86-some-slug');
+});
+
+test('toEpisodeLookup routes URLs, slugs and numbers', () => {
+  assert.deepEqual(toEpisodeLookup('86'), { episode: 86 });
+  assert.deepEqual(toEpisodeLookup('https://chainofthought.show/podcast/86-a-b/#t-3'), { slug: '86-a-b' });
+  assert.deepEqual(toEpisodeLookup('86-a-b'), { slug: '86-a-b' });
+  for (const bad of ['Episode 86', '#86', '86.', 'ep 86']) {
+    assert.throws(() => toEpisodeLookup(bad), /not an episode number/, bad);
+  }
+});
+
+test('NO_EPISODE matches only the server\'s missing-episode message', () => {
+  assert.match('No episode 92. Episodes run from 1 to 91.', NO_EPISODE);
+  assert.match('No episode with slug no-such-slug.', NO_EPISODE);
+  assert.doesNotMatch('Index not found', NO_EPISODE);
+  assert.doesNotMatch('Database error: No episode table', NO_EPISODE);
 });

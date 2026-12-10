@@ -1,10 +1,11 @@
 'use strict';
 
 // Zapier passes field values through as typed in the editor, often as strings.
+// Anything but a clean whole number falls back to the default.
 const toLimit = (value, fallback = 8) => {
-  const n = Number.parseInt(value, 10);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(20, Math.max(1, n));
+  const s = String(value ?? '').trim();
+  if (!/^\d+$/.test(s)) return fallback;
+  return Math.min(20, Math.max(1, Number(s)));
 };
 
 // A clean positive whole number (as a string or number), or undefined for a
@@ -25,4 +26,13 @@ const toSlug = (value) => {
   return m ? m[1] : String(value).trim();
 };
 
-module.exports = { toLimit, toEpisodeNumber, toSlug };
+// get_episode's lookup: a URL or bare slug (`86-some-title`) goes by slug, a
+// number by number; anything else throws the number error.
+const toEpisodeLookup = (value) => {
+  const s = String(value ?? '').trim();
+  if (/^https?:\/\//i.test(s) || s.includes('/podcast/')) return { slug: toSlug(s) };
+  if (/^\d+-[a-z0-9-]+$/i.test(s)) return { slug: s };
+  return { episode: toEpisodeNumber(s) };
+};
+
+module.exports = { toLimit, toEpisodeNumber, toSlug, toEpisodeLookup };
