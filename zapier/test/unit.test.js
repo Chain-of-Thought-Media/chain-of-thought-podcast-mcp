@@ -1,0 +1,57 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { parseBody } = require('../lib/mcp');
+const { guestNames, passage, episodeDetail } = require('../lib/shape');
+
+test('parseBody reads an SSE frame', () => {
+  const body = 'event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"ok":true}}\n\n';
+  assert.deepEqual(parseBody(body).result, { ok: true });
+});
+
+test('parseBody reads plain JSON', () => {
+  assert.equal(parseBody('{"jsonrpc":"2.0","id":1,"result":{}}').id, 1);
+});
+
+test('parseBody rejects an empty body', () => {
+  assert.throws(() => parseBody(''), /Empty response/);
+});
+
+test('guestNames handles strings and objects', () => {
+  assert.equal(guestNames(['A (X)', 'B']), 'A (X), B');
+  assert.equal(guestNames([{ name: 'A', company: 'X' }, { name: 'B' }]), 'A (X), B');
+  assert.equal(guestNames(undefined), '');
+});
+
+test('passage ids are unique per episode and segment', () => {
+  const p = passage({ episode: 86, segment_index: 28, guests: ['V (O)'] });
+  assert.equal(p.id, '86-28');
+});
+
+test('episodeDetail flattens chapters and links', () => {
+  const d = episodeDetail({
+    episode: 1, guests: [{ name: 'M' }],
+    chapters: [{ time: '0:00', label: 'Intro' }, { time: '1:00', label: 'Next' }],
+    links: { episode_page: 'p', youtube: 'y', audio: 'a' },
+  });
+  assert.equal(d.id, '1');
+  assert.equal(d.chapters, '0:00 Intro\n1:00 Next');
+  assert.deepEqual([d.url, d.youtube_url, d.audio_url], ['p', 'y', 'a']);
+});
+
+const { toLimit, toEpisodeNumber } = require('../lib/input');
+
+test('toLimit parses strings and clamps to 1-20', () => {
+  assert.equal(toLimit('3'), 3);
+  assert.equal(toLimit(''), 8);
+  assert.equal(toLimit(undefined), 8);
+  assert.equal(toLimit('50'), 20);
+  assert.equal(toLimit('0'), 1);
+});
+
+test('toEpisodeNumber ignores blanks', () => {
+  assert.equal(toEpisodeNumber(' 86 '), 86);
+  assert.equal(toEpisodeNumber(''), undefined);
+  assert.equal(toEpisodeNumber(null), undefined);
+});

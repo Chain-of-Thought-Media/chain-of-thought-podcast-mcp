@@ -1,0 +1,17 @@
+{
+  "name": "chain-of-thought-zapier",
+  "version": "1.0.0",
+  "description": "Zapier integration for the Chain of Thought podcast archive: find episodes and transcript passages, and trigger on new episodes.",
+  "main": "index.js",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "zapier-platform-core": "19.3.0"
+  }
+}
