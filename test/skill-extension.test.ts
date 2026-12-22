@@ -91,7 +91,7 @@ const TOOLS = [
   ["get_transcript_excerpt", ["episode", "at", "before", "after"]],
 ];
 
-it("leaves the tools alone for a legacy client, which can read the skill as a resource", async () => {
+it("keeps the same tools and arguments for a legacy client, which can read the skill as a resource", async () => {
   const client = new LegacyClient({ name: "test-legacy", version: "1.0.0" });
   await client.connect(new LegacyTransport(url, { fetch }));
   const { tools } = await client.listTools();
