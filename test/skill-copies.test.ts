@@ -21,6 +21,11 @@ it("serves the canonical skill over MCP byte for byte", () => {
     .toBe(read(CANONICAL));
 });
 
+it("keeps the frontmatter to plain one-line values, which src/skill.ts reads as they are", () => {
+  expect(read(CANONICAL)).toMatch(
+    /^---\nname: [a-z-]+\ndescription: [A-Za-z][^\n#:]*\n---\n/);
+});
+
 it("keeps the citation-integrity and prompt-injection rules in the canonical skill", () => {
   const skill = read(CANONICAL);
   expect(skill).toContain("Never invent a quotation or citation");

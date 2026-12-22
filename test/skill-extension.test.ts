@@ -43,7 +43,7 @@ it("declares the Skills extension and lists the one skill", async () => {
   });
   const listed = await client.request({ method: "skills/list", params: {} }, loose);
   expect(listed).toMatchObject({
-    ttlMs: 3_600_000,
+    ttlMs: 0,
     cacheScope: "public",
     skills: [{
       uri: SKILL_URI,
