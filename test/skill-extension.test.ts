@@ -84,10 +84,18 @@ it("rejects an unknown skill and an unknown cursor as invalid params", async () 
   await client.close();
 });
 
+const TOOLS = [
+  ["search_transcripts", ["query", "limit", "episode"]],
+  ["search_episodes", ["query", "limit"]],
+  ["get_episode", ["episode", "slug"]],
+  ["get_transcript_excerpt", ["episode", "at", "before", "after"]],
+];
+
 it("leaves the tools alone for a legacy client, which can read the skill as a resource", async () => {
   const client = new LegacyClient({ name: "test-legacy", version: "1.0.0" });
   await client.connect(new LegacyTransport(url, { fetch }));
-  expect((await client.listTools()).tools).toHaveLength(4);
+  const { tools } = await client.listTools();
+  expect(tools.map(tool => [tool.name, Object.keys(tool.inputSchema.properties ?? {})])).toEqual(TOOLS);
   expect((await client.listResources()).resources.map(item => item.uri)).toEqual([SKILL_URI]);
   const { contents } = await client.readResource({ uri: SKILL_URI });
   expect(contents[0]).toMatchObject({ text: SKILL_MD, mimeType: "text/markdown" });
