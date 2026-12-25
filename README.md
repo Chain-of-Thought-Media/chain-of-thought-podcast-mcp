@@ -56,6 +56,8 @@ In a Claude Code session, add this repository as a plugin marketplace and instal
 
 The plugin connects to the public remote MCP endpoint without an API key. Its optional `/chain-of-thought-podcast:cite-chain-of-thought` skill helps find and cite podcast discussions.
 
+The server also serves that skill itself, through the beta [MCP Skills extension](https://skills.extensions.modelcontextprotocol.io/specification/beta/skills). A client that supports the extension gets it with nothing to install, and any client can read it as the resource `skill://cite-chain-of-thought/SKILL.md`.
+
 #### Add the MCP server directly
 
 Run the [Claude Code MCP command](https://code.claude.com/docs/en/mcp):
