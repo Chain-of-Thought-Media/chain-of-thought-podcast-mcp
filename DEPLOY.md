@@ -41,7 +41,7 @@ Expected results:
 
 ### Change the citation skill
 
-The server serves `cite-chain-of-thought` to clients, so an edit changes how they behave as soon as it's deployed. Edit `skills/cite-chain-of-thought/SKILL.md`, copy it to `plugin/skills/` and into `SKILL_MD` in `src/skill.ts` with a backslash before each backtick (`npm test` fails if any copy differs), then check the local build before deploying. No database is needed:
+The server serves `cite-chain-of-thought` to clients, so an edit changes how they behave as soon as it's deployed. Edit `skills/cite-chain-of-thought/SKILL.md`, copy it over `plugin/skills/cite-chain-of-thought/SKILL.md` and into `SKILL_MD` in `src/skill.ts` with a backslash before each backtick (`npm test` fails if any copy differs), then check the local build before deploying. No database is needed:
 
 ```sh
 npx wrangler dev --local --port 8787
