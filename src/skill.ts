@@ -22,14 +22,16 @@ For questions about what guests said on Chain of Thought, use \`search_transcrip
 `;
 
 // Reads the frontmatter as plain one-line values; test/skill-copies.test.ts keeps it that way.
+const field = (name: string) => new RegExp(`^${name}: (.+)$`, "m").exec(SKILL_MD)![1];
+const FRONTMATTER = { name: field("name"), description: field("description") };
+
 // Clients check the bytes they read against this digest before using the skill.
 async function skillEntry() {
   const bytes = new TextEncoder().encode(SKILL_MD);
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  const field = (name: string) => new RegExp(`^${name}: (.+)$`, "m").exec(SKILL_MD)![1];
   return {
     uri: SKILL_URI,
-    frontmatter: { name: field("name"), description: field("description") },
+    frontmatter: FRONTMATTER,
     resources: [{
       uri: SKILL_URI,
       digest: `sha256:${Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("")}`,
@@ -39,12 +41,12 @@ async function skillEntry() {
 }
 
 // Call before connecting. The skill is also an ordinary resource, so clients without the
-// extension can still find and read it.
+// extension can still find and read it. The spec asks for the frontmatter's name and description.
 export function serveSkill(mcp: McpServer): void {
   const { server } = mcp;
-  mcp.registerResource("cite-chain-of-thought", SKILL_URI, {
+  mcp.registerResource(FRONTMATTER.name, SKILL_URI, {
     title: "Cite Chain of Thought",
-    description: "How to find and cite what guests said on the podcast with these tools.",
+    description: FRONTMATTER.description,
     mimeType: "text/markdown",
     cacheHint: CACHE,
   }, () => ({ contents: [{ uri: SKILL_URI, mimeType: "text/markdown", text: SKILL_MD }] }));

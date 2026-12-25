@@ -53,6 +53,9 @@ it("declares the Skills extension and lists the one skill", async () => {
       },
     }],
   });
+  const [skill] = listed.skills as { frontmatter: { name: string; description: string } }[];
+  const { resources } = await client.listResources();
+  expect(resources).toMatchObject([{ uri: SKILL_URI, ...skill.frontmatter }]);
   const got = await client.request({ method: "skills/get", params: { uri: SKILL_URI } }, loose);
   expect(got.skill).toEqual((listed.skills as unknown[])[0]);
   await client.close();
