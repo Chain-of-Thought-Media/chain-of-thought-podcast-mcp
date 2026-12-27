@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { buildFtsQuery } from "./fts.ts";
+import { serveSkill } from "./skill.ts";
 import {
   getEpisode,
   getTranscriptExcerpt,
@@ -197,5 +198,6 @@ export function createServer(env: Env, cacheOrigin: string): McpServer {
     annotations,
   }, args => wrap("get_transcript_excerpt", args, () => getTranscriptExcerpt(env.DB, args)));
 
+  serveSkill(server);
   return server;
 }

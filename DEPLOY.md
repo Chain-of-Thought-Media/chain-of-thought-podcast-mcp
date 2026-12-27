@@ -39,6 +39,17 @@ Expected results:
 - The stateless 2026-07-28 `tools/list` answers 200 with JSON listing four tools.
 - `npm run query` prints ranked passages.
 
+### Change the citation skill
+
+The server serves `cite-chain-of-thought` to clients, so an edit changes how they behave as soon as it's deployed. Edit `skills/cite-chain-of-thought/SKILL.md`, copy it over `plugin/skills/cite-chain-of-thought/SKILL.md` and into `SKILL_MD` in `src/skill.ts` with a backslash before each backtick (`npm test` fails if any copy differs), then check the local build before deploying. No database is needed:
+
+```sh
+npx wrangler dev --local --port 8787
+curl http://127.0.0.1:8787/mcp -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -H "MCP-Protocol-Version: 2026-07-28" -H "Mcp-Method: skills/list" --data '{"jsonrpc":"2.0","id":1,"method":"skills/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{"name":"curl","version":"1.0"}}}}'
+```
+
+To try it in a real client, point the client at `http://127.0.0.1:8787/mcp`.
+
 Two other responses are also expected: a request with a browser `Origin` from another site gets 403, and `GET /mcp` gets 405.
 
 To check from a client as well:
