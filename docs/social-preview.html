@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Social preview</title>
+<!-- Result lines from README.md, How search ranks results, trimmed; ellipsis is in the README. -->
+<!-- Render with card.py from https://github.com/conorbronsdon/agent-skills/tree/main/social-preview -->
+<style>
+:root{--cot-font-brand:'Figtree', system-ui, sans-serif;--cot-gradient-ground:radial-gradient(ellipse 125% 110% at 30% 30%, #a8202f 0%, #5e0f1d 55%, #2a0612 100%);--cot-warm:#f6e3dd;--cot-warm-dim:#f0cfc8;--cot-white:#ffffff;--cot-wine-deep:#2a0612;--cot-yellow:#ffd84d}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1280px;height:640px;overflow:hidden}
+:root{--sans:Inter,"Segoe UI","Helvetica Neue",Arial,sans-serif;--mono:"JetBrains Mono",Consolas,Menlo,"DejaVu Sans Mono",monospace}
+.copy{display:flex;flex-direction:column}
+h1{font:700 60px/1.05 var(--mono);letter-spacing:-2px}
+.headline{font-size:39px;line-height:1.22;font-weight:600;margin-top:30px}
+.support{font-size:25px;line-height:1.4;color:var(--muted);margin-top:22px}
+.foot{margin-top:auto;font-size:21px;color:var(--muted)}
+@font-face{font-family:Figtree;src:url(social-preview-assets/Figtree.ttf);font-weight:100 900}
+body{--ink:var(--cot-white);--muted:var(--cot-warm);background:var(--cot-gradient-ground);color:var(--ink);font-family:var(--cot-font-brand);display:grid;grid-template-columns:474px 1fr;gap:44px;padding:60px 64px}
+h1{font:800 58px/1.05 Figtree,sans-serif;letter-spacing:-1.5px}
+.headline{font-size:37px}.y{color:var(--cot-yellow)}
+.logo{margin-top:auto;height:112px;align-self:flex-start}
+.panel{align-self:center;background:var(--cot-wine-deep);border-radius:10px;padding:32px 30px}
+.panel{padding:32px 26px;font:21px/1.75 Consolas,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.k{color:var(--cot-warm-dim)}.cap{font:600 22px Figtree;color:var(--muted);display:block;margin-bottom:14px}
+.support{font-size:24px}
+</style></head><body>
+<div class="copy"><h1>Podcast archive MCP server</h1><p class="headline">Search the transcripts.<br>Get a link to <span class="y">the moment<br>it was said.</span></p><p class="support">No login or API key<br>mcp.chainofthought.show/mcp</p><img class="logo" src="social-preview-assets/cot-stacked-white-yellow.svg" alt="Chain of Thought Podcast"></div><div class="panel"><span class="cap">A search_transcripts result</span>{
+  <span class="k">"episode":</span> 77,
+  <span class="k">"seconds":</span> 29,
+  <span class="k">"segment_index":</span> 2,
+  <span class="k">"match":</span> "all_terms",
+  <span class="k">"url":</span>
+    "https://chainofthought.show/podcast/…/#t-2"
+}</div>
+</body></html>
