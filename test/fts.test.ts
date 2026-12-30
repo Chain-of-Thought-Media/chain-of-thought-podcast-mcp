@@ -36,6 +36,14 @@ describe("FTS sanitizer", () => {
     expect(query.contentTerms).toEqual(["portable", "memory", "switching", "models"]);
   });
 
+  it("drops words that only frame the question", () => {
+    expect(buildFtsQuery("What did Charity Majors say about observability?")?.all)
+      .toBe('"charity" "majors" "observability"');
+    expect(buildFtsQuery("episodes about agent memory")?.all).toBe('"agent" "memory"');
+    // Still searchable when nothing else is left.
+    expect(buildFtsQuery("episodes")?.all).toBe('"episodes"');
+  });
+
   it("never emits invalid MATCH syntax for hostile or fuzzed text", () => {
     const db = new DatabaseSync(":memory:");
     db.exec(`

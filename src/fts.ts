@@ -5,6 +5,11 @@ const STOP = new Set([
   "when", "where", "who", "which", "i", "you", "we", "they", "he", "she",
   "my", "your", "our", "their", "me", "us", "about", "into", "can", "could",
   "should", "would",
+  // Words that frame a question ("what did X say about Y", "episodes about Y").
+  // Speakers rarely repeat them in the passage that answers it.
+  "say", "says", "said", "saying", "talk", "talks", "talked", "talking",
+  "discuss", "discusses", "discussed", "mention", "mentions", "mentioned",
+  "episode", "episodes",
 ]);
 
 // Common speech fillers are too frequent in transcripts to be useful search terms.

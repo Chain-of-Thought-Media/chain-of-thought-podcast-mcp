@@ -259,13 +259,24 @@ sponsor reads.
 Common conversational fillers (for example, `like`, `know`, `yeah`) are omitted from search and fill
 terms. A query containing only those fillers returns a helpful input error without a D1 scan.
 
+Words that frame a question (`say`, `talked`, `discuss`, `mentioned`, `episodes` and their forms) are
+treated as stop words. "What did Charity Majors say about observability?" used to require "say" in the
+passage, so nothing matched all terms. They are still searched when the query has no other words.
+
+The passage score is multiplied by `min(1, length / 200)` before the candidate limit. The speaker
+column is indexed, so every turn by a guest matches their name, and bm25 favors short rows: "Anush
+Elangovan" returned "But", "Yep." and "Like" in its top five. On the 96-episode corpus (2026-12-30),
+factors of 120, 200 and 300 characters gave the same top three on the six original eval queries as no
+factor, and rows read stayed within 3% on 16 queries.
+
 Why: on the full corpus, plain passage bm25 put sponsor reads in all top 3 slots for "portable agent
 memory switching models", and missed episode 49 for "Qwen summarization cost" because its transcript
 spells Qwen as "Quen" and "Quinn" while its summary and chapter titles spell it correctly. The weight
 0.4 came from comparing 0, 0.25 and 0.5 on the queries below: 0.25 left episode 70 above 48 for the
 Block query; 0.4 and 0.5 both matched, and 0.4 keeps more weight on the passage itself.
 
-`npm run eval` checks the full corpus (expected top episode per query, as of 2026-10-14):
+`npm run eval` checks the full corpus. These are the original six queries with their results on
+2026-10-14; `scripts/eval-search.ts` has the current list, including questions about what a guest said:
 
 | Query | Top 3 (episode #anchor) |
 | --- | --- |
