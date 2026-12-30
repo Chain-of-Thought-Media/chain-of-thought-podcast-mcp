@@ -136,7 +136,7 @@ it("lists episodes newest first with paging and a season filter", async () => {
   }
 });
 
-it("says when a published episode has no transcript yet", async () => {
+it("lists whether an episode has a transcript", async () => {
   const episode = structuredClone(files[0]);
   episode.transcript = [];
   episode.segmentCount = 0;
@@ -145,9 +145,6 @@ it("says when a published episode has no transcript yet", async () => {
     await local.exec(await generateSql(manifest([episode]), [episode], {
       now: "2026-01-02T00:00:00.000Z",
     }));
-    expect((await getEpisode(d1(local), { episode: 2 })).note).toContain("no transcript yet");
-    expect((await searchTranscripts(d1(local), { query: "agents", limit: 8, episode: 2 })).note)
-      .toContain("Episode 2 has no transcript yet");
     expect((await listEpisodes(d1(local), { limit: 1, offset: 0 })).results[0].has_transcript)
       .toBe(false);
   } finally {

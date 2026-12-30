@@ -163,18 +163,19 @@ export async function searchTranscripts(db: D1Database, input: TranscriptSearchI
   }));
   let note = "Transcripts are machine-generated (ASR); verify quotations against the "
     + "recording. Cite each result's url.";
+  if (
+    input.episode !== undefined
+    && !(await db.prepare("SELECT episode FROM episodes WHERE episode = ?")
+      .bind(input.episode).first())
+  ) {
+    note += ` Episode ${input.episode} is not in the archive.`;
+  }
   if (results.some(result => "sponsor_read" in result)) {
     note += " Results with sponsor_read are paid ads; do not present them as editorial views.";
   }
   if (input.speaker !== undefined && !results.length) {
     note += " No passage by that speaker matches these words. Try fewer or different words, or"
       + " check the name's spelling with search_episodes.";
-  }
-  if (input.episode !== undefined) {
-    const row = await db.prepare("SELECT segment_count FROM episodes WHERE episode = ?")
-      .bind(input.episode).first<{ segment_count: number }>();
-    if (!row) note += ` Episode ${input.episode} is not in the archive.`;
-    else if (!row.segment_count) note += ` Episode ${input.episode} has no transcript yet.`;
   }
   return { query: input.query, results, note };
 }
@@ -344,9 +345,7 @@ export async function getEpisode(
     segment_count: r.segment_count,
     url: r.canonical_url,
     cite: cite(r.canonical_url),
-    note: r.segment_count
-      ? "The transcript is on the episode page. Use search_transcripts or get_transcript_excerpt for passages."
-      : "This episode has no transcript yet, so the transcript tools return nothing for it.",
+    note: "The transcript is on the episode page. Use search_transcripts or get_transcript_excerpt for passages.",
   };
 }
 
