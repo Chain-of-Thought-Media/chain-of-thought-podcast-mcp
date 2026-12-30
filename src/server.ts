@@ -5,6 +5,7 @@ import { serveSkill } from "./skill.ts";
 import {
   getEpisode,
   getTranscriptExcerpt,
+  listEpisodes,
   searchEpisodes,
   searchTranscripts,
   ToolInputError,
@@ -16,6 +17,17 @@ export const searchTranscriptsSchema = z.object({
   limit: z.number().int().min(1).max(20).default(8).describe("Maximum passages, 1 to 20."),
   episode: z.number().int().min(1).max(9999).optional()
     .describe("Restrict to this episode number."),
+  role: z.enum(["guest", "host"]).optional()
+    .describe("Only passages spoken by the episode's guests, or only by the host. Default: everyone."),
+  speaker: z.string().max(100).optional()
+    .describe("Only passages by this person, across every episode, e.g. a guest's full name."),
+});
+
+export const listEpisodesSchema = z.object({
+  limit: z.number().int().min(1).max(50).default(10).describe("Maximum episodes, 1 to 50."),
+  offset: z.number().int().min(0).max(9999).default(0)
+    .describe("Episodes to skip, for paging."),
+  season: z.number().int().min(1).max(999).optional().describe("Restrict to this season."),
 });
 
 export const searchEpisodesSchema = z.object({
@@ -50,7 +62,8 @@ const instructions = [
   "Search and cite the Chain of Thought podcast (https://chainofthought.show), hosted by",
   "Conor Bronsdon: long-form interviews with people building AI systems.",
   "Use search_transcripts to find what was said, search_episodes to find episodes by",
-  "topic, guest or company, get_episode for metadata and chapters, and",
+  "topic, guest or company, list_episodes for the latest episodes or to browse by date,",
+  "get_episode for metadata and chapters, and",
   "get_transcript_excerpt for the context around a passage.",
   "Every result has a url: cite that page. Transcripts are machine-generated (ASR);",
   "verify exact quotations against the recording.",
@@ -62,13 +75,19 @@ const descriptions = {
     "passages ranked by relevance, each with episode number and title, guests, speaker,",
     "timestamp, a snippet of about 600 characters, and a url for that moment on the",
     "episode page (#t-N). Cite that url. Optional `episode` limits the search to one",
-    "episode. Use get_transcript_excerpt for context.",
+    "episode. For what guests said, set `role` to guest; for one person, set `speaker`.",
+    "Results marked sponsor_read are paid ads. Use get_transcript_excerpt for context.",
     "Transcripts are machine-generated; check exact quotes against the recording.",
   ].join(" "),
   searchEpisodes: [
     "Finds Chain of Thought episodes by topic, guest name, company, title or chapter",
     "title. Returns up to 20 episodes ranked by relevance with number, title, date,",
     "guests, a short summary, matching chapter titles and the episode page url to cite.",
+  ].join(" "),
+  listEpisodes: [
+    "Lists Chain of Thought episodes newest first, with number, title, date, duration,",
+    "guests and the episode page url to cite. Use it for the latest episode, or to page",
+    "through a season or the whole archive. To find a topic or guest, use search_episodes.",
   ].join(" "),
   getEpisode: [
     "Returns one episode by number or slug (a full chainofthought.show episode URL also",
@@ -105,15 +124,14 @@ export function createServer(env: Env, cacheOrigin: string): McpServer {
         && !buildFtsQuery(query)) {
         throw new ToolInputError(noWords);
       }
-      const key = new Request(`${cacheOrigin}/__mcp_cache/${tool}?${new URLSearchParams({
-        query: query ?? "",
-        limit: String(args.limit ?? ""),
-        episode: String(args.episode ?? ""),
-        slug: String(args.slug ?? ""),
-        at: String(args.at ?? ""),
-        before: String(args.before ?? ""),
-        after: String(args.after ?? ""),
-      })}`);
+      // Every argument is part of the key, so a new one cannot serve another call's result.
+      const keyArgs = Object.entries({ ...args, ...(query === undefined ? {} : { query }) })
+        .filter(([, value]) => value !== undefined)
+        .map(([name, value]) => [name, String(value)])
+        .sort(([a], [b]) => (a < b ? -1 : 1));
+      const key = new Request(
+        `${cacheOrigin}/__mcp_cache/${tool}?${new URLSearchParams(keyArgs)}`,
+      );
       const cache = typeof caches === "undefined" ? undefined
         : (caches as CacheStorage & { default: Cache }).default;
       let cached: Response | undefined;
@@ -183,6 +201,13 @@ export function createServer(env: Env, cacheOrigin: string): McpServer {
     inputSchema: searchEpisodesSchema,
     annotations,
   }, args => wrap("search_episodes", args, () => searchEpisodes(env.DB, args)));
+
+  server.registerTool("list_episodes", {
+    title: "List episodes",
+    description: descriptions.listEpisodes,
+    inputSchema: listEpisodesSchema,
+    annotations,
+  }, args => wrap("list_episodes", args, () => listEpisodes(env.DB, args)));
 
   server.registerTool("get_episode", {
     title: "Get episode",

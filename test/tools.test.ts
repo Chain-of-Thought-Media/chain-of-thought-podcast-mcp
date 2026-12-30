@@ -3,6 +3,7 @@ import { generateSql } from "../scripts/build-sql.ts";
 import {
   getEpisode,
   getTranscriptExcerpt,
+  listEpisodes,
   searchEpisodes,
   searchTranscripts,
   ToolInputError,
@@ -41,6 +42,117 @@ it("searches transcripts with URLs, guest strings and filters", async () => {
   });
   expect(missing.results).toHaveLength(0);
   expect(missing.note).toContain("Episode 999");
+});
+
+it("filters passages by role and speaker before the candidate cap", async () => {
+  const episode = structuredClone(files[0]);
+  const base = episode.transcript[0];
+  // 120 stronger host matches would fill the 100-candidate cap if the filter ran after it.
+  const labels: [string, string][] = [
+    ...Array.from({ length: 120 }, (_, i): [string, string] =>
+      ["Conor Bronsdon", `Orbit orbit orbit take ${i}`]),
+    ["CrewAI's João Moura", "One orbit mention among many other words from the guest today"],
+    ["Ad Narrator", "One orbit mention among many other words from a narrator today"],
+  ];
+  episode.transcript = labels.map(([speaker, text], index) => ({
+    ...base, index, speaker, text, url: `${episode.canonicalUrl}#t-${index}`,
+  }));
+  episode.segmentCount = episode.transcript.length;
+  const local = new D1Shim();
+  try {
+    await local.exec(await generateSql(manifest([episode]), [episode], {
+      now: "2026-01-02T00:00:00.000Z",
+    }));
+    const search = async (extra: object) => (await searchTranscripts(d1(local), {
+      query: "orbit", limit: 8, ...extra,
+    })).results.map(row => [row.speaker, row.role]);
+    expect(await search({ role: "guest" })).toEqual([["CrewAI's João Moura", "guest"]]);
+    expect((await search({ role: "host" })).every(([, role]) => role === "host")).toBe(true);
+    // Accents are optional, and a non-guest can still be found by name.
+    expect(await search({ speaker: "Joao Moura" })).toEqual([["CrewAI's João Moura", "guest"]]);
+    expect(await search({ speaker: "ad narrator" })).toEqual([["Ad Narrator", "other"]]);
+    expect(await search({ speaker: "Joao Moura", role: "host" })).toEqual([]);
+  } finally {
+    local.close();
+  }
+});
+
+it("reports an unknown or unusable speaker instead of a bare empty list", async () => {
+  const missing = await searchTranscripts(d1(shim), {
+    query: "memory", limit: 8, speaker: "Nobody Here",
+  });
+  expect(missing.results).toEqual([]);
+  expect(missing.note).toContain("No passage by that speaker matches");
+  for (const speaker of ['"*(', ""]) {
+    await expect(searchTranscripts(d1(shim), { query: "memory", limit: 8, speaker }))
+      .rejects.toBeInstanceOf(ToolInputError);
+  }
+  // FTS syntax in a name is quoted, not executed.
+  await expect(searchTranscripts(d1(shim), {
+    query: "memory", limit: 8, speaker: 'x") OR text : ("memory',
+  })).resolves.toMatchObject({ results: [] });
+});
+
+it("marks sponsor reads in search results and excerpts", async () => {
+  const episode = structuredClone(files[2]);
+  episode.transcript[0].text = "(Sponsor read: Acme) Acme gives agents portable memory.";
+  const local = new D1Shim();
+  try {
+    await local.exec(await generateSql(manifest([episode]), [episode], {
+      now: "2026-01-02T00:00:00.000Z",
+    }));
+    const found = await searchTranscripts(d1(local), { query: "portable memory", limit: 8 });
+    expect(found.results.filter(row => "sponsor_read" in row).map(row => row.segment_index))
+      .toEqual([0]);
+    expect(found.note).toContain("paid ads");
+    const excerpt = await getTranscriptExcerpt(d1(local), { episode: 77, before: 0, after: 1 });
+    expect(excerpt.segments.map(row => "sponsor_read" in row)).toEqual([true, false]);
+  } finally {
+    local.close();
+  }
+});
+
+it("lists episodes newest first with paging and a season filter", async () => {
+  const dated = files.map((file, i) => ({
+    ...structuredClone(file), publishedAt: `2026-01-0${3 - i}`, season: i ? 2 : 1,
+  }));
+  const local = new D1Shim();
+  try {
+    await local.exec(await generateSql(manifest(dated), dated, {
+      now: "2026-01-02T00:00:00.000Z",
+    }));
+    const first = await listEpisodes(d1(local), { limit: 2, offset: 0 });
+    // Date order, not episode-number order.
+    expect(first.results.map(row => row.episode)).toEqual([2, 38]);
+    expect(first).toMatchObject({ total: 3, has_more: true });
+    const rest = await listEpisodes(d1(local), { limit: 2, offset: 2 });
+    expect(rest.results.map(row => row.episode)).toEqual([77]);
+    expect(rest.has_more).toBe(false);
+    const season = await listEpisodes(d1(local), { limit: 10, offset: 0, season: 2 });
+    expect(season.results.map(row => row.episode)).toEqual([38, 77]);
+    expect(season.total).toBe(2);
+  } finally {
+    local.close();
+  }
+});
+
+it("says when a published episode has no transcript yet", async () => {
+  const episode = structuredClone(files[0]);
+  episode.transcript = [];
+  episode.segmentCount = 0;
+  const local = new D1Shim();
+  try {
+    await local.exec(await generateSql(manifest([episode]), [episode], {
+      now: "2026-01-02T00:00:00.000Z",
+    }));
+    expect((await getEpisode(d1(local), { episode: 2 })).note).toContain("no transcript yet");
+    expect((await searchTranscripts(d1(local), { query: "agents", limit: 8, episode: 2 })).note)
+      .toContain("Episode 2 has no transcript yet");
+    expect((await listEpisodes(d1(local), { limit: 1, offset: 0 })).results[0].has_transcript)
+      .toBe(false);
+  } finally {
+    local.close();
+  }
 });
 
 it("boosts matching episode metadata while keeping all-term hits before any-term hits", async () => {

@@ -51,5 +51,24 @@ export const guestStrings = (guests: Guest[]): string[] => guests.map(g =>
   g.company ? `${g.name} (${g.company})` : g.name
 );
 
+export const HOST = "Conor Bronsdon";
+export type Role = "host" | "guest" | "other";
+
+// Classifies a transcript speaker label. "Databricks' Carly Taylor" counts as the listed
+// guest Carly Taylor; early co-hosts, narrators and unattributed voices are "other".
+export function speakerRole(speaker: string, guests: Guest[]): Role {
+  const label = fold(speaker);
+  if (label === fold(HOST)) return "host";
+  return guests.some(({ name }) => label === fold(name) || label.endsWith(` ${fold(name)}`))
+    ? "guest" : "other";
+}
+
+// Recognizes the opening of a paid sponsor read, so agents do not cite one as editorial.
+// Newer transcripts label them "(Sponsor read: Name)"; older ones only have the spoken line.
+const SPONSOR_READ = new RegExp(
+  "^(?:\\[OVERLAP\\]\\s*)?(?:\\(Sponsor read\\b|(?:This episode|Season \\w+ of Chain of Thought)"
+  + " is (?:also )?(?:presented|sponsored|delivered|brought to you) by\\b)", "iu");
+export const isSponsorRead = (text: string): boolean => SPONSOR_READ.test(text);
+
 // Matches chapter labels without requiring accents in the query.
 export const fold = (text: string): string => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();

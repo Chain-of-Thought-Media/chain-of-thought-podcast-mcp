@@ -1,10 +1,17 @@
-import { buildFtsQuery } from "./fts.ts";
-import { cap, cite, duration, fold, guestStrings, parseAt } from "./format.ts";
+import { buildFtsQuery, speakerFilter } from "./fts.ts";
+import {
+  cap, cite, duration, fold, guestStrings, HOST, isSponsorRead, parseAt, speakerRole,
+} from "./format.ts";
 import type { Chapter, Guest } from "./types.ts";
 
 export class ToolInputError extends Error {}
 
-type SearchInput = { query: string; limit: number; episode?: number };
+type SearchInput = { query: string; limit: number };
+type TranscriptSearchInput = SearchInput & {
+  episode?: number;
+  role?: "guest" | "host";
+  speaker?: string;
+};
 
 type EpisodeRow = {
   episode: number;
@@ -31,6 +38,7 @@ type TranscriptRow = {
   seconds: number | null;
   speaker: string;
   url: string;
+  opening: string;
   snippet: string;
   title: string;
   canonical_url: string;
@@ -63,9 +71,22 @@ const range = (episode: number): [number, number] => [
 ];
 
 // Searches passages with all terms first, then fills remaining slots with any-term matches.
-export async function searchTranscripts(db: D1Database, input: SearchInput) {
+export async function searchTranscripts(db: D1Database, input: TranscriptSearchInput) {
   const q = buildFtsQuery(input.query);
   if (!q) throw new ToolInputError(noWords);
+  const speaker = input.speaker === undefined ? null : speakerFilter(input.speaker);
+  if (input.speaker !== undefined && !speaker) {
+    throw new ToolInputError("The speaker has no letters or digits. Use a guest's name.");
+  }
+  // Speaker filters run inside FTS, before the candidate cap, so other speakers cannot
+  // use up the candidates. NOT binds tighter than AND in FTS5, hence the parentheses.
+  const scoped = (terms: string): string => {
+    let match = `(${terms})`;
+    if (speaker) match = `(${match} AND ${speaker})`;
+    if (input.role === "host") match = `(${match} AND ${speakerFilter(HOST)})`;
+    if (input.role === "guest") match = `(${match} NOT ${speakerFilter(HOST)})`;
+    return match;
+  };
 
   // Fetch extra candidates so repeated passages do not exhaust the result limit.
   const find = async (match: string): Promise<TranscriptRow[]> => {
@@ -81,6 +102,7 @@ export async function searchTranscripts(db: D1Database, input: SearchInput) {
         FROM episodes_fts WHERE episodes_fts MATCH ? ORDER BY escore LIMIT ?
       )
       SELECT s.id, s.episode, s.idx, s.time, s.seconds, s.speaker, s.url,
+        substr(s.text, 1, 200) AS opening,
         CASE WHEN length(s.text) <= 600 THEN s.text
           ELSE hits.excerpt END AS snippet,
         hits.score
@@ -91,11 +113,15 @@ export async function searchTranscripts(db: D1Database, input: SearchInput) {
       JOIN episodes e ON e.episode = s.episode
       LEFT JOIN ep ON ep.episode = s.episode
       ORDER BY score LIMIT ?`;
-    const args: (string | number)[] = [match];
+    const args: (string | number)[] = [scoped(match)];
     if (input.episode !== undefined) args.push(...range(input.episode));
     args.push(FTS_CANDIDATES, q.fill ?? q.all, FTS_CANDIDATES);
-    args.push(Math.min(input.limit * 3, 60));
-    return (await db.prepare(sql).bind(...args).all<TranscriptRow>()).results;
+    args.push(input.role ? FTS_CANDIDATES : Math.min(input.limit * 3, 60));
+    const found = (await db.prepare(sql).bind(...args).all<TranscriptRow>()).results;
+    // FTS only knows the label; the episode's guest list decides who is a guest.
+    return input.role
+      ? found.filter(row => speakerRole(row.speaker, guests(row.guests_json)) === input.role)
+      : found;
   };
 
   const all = await find(q.all);
@@ -124,23 +150,31 @@ export async function searchTranscripts(db: D1Database, input: SearchInput) {
     guests: guestStrings(guests(r.guests_json)),
     published_at: r.published_at,
     speaker: r.speaker,
+    role: speakerRole(r.speaker, guests(r.guests_json)),
     time: r.time,
     seconds: r.seconds,
     segment_index: r.idx,
     snippet: cap(r.snippet, 600),
     match,
+    ...(isSponsorRead(r.opening) ? { sponsor_read: true } : {}),
     url: r.url,
     episode_url: r.canonical_url,
     cite: cite(r.url),
   }));
   let note = "Transcripts are machine-generated (ASR); verify quotations against the "
     + "recording. Cite each result's url.";
-  if (
-    input.episode !== undefined
-    && !(await db.prepare("SELECT episode FROM episodes WHERE episode = ?")
-      .bind(input.episode).first())
-  ) {
-    note += ` Episode ${input.episode} is not in the archive.`;
+  if (results.some(result => "sponsor_read" in result)) {
+    note += " Results with sponsor_read are paid ads; do not present them as editorial views.";
+  }
+  if (input.speaker !== undefined && !results.length) {
+    note += " No passage by that speaker matches these words. Try fewer or different words, or"
+      + " check the name's spelling with search_episodes.";
+  }
+  if (input.episode !== undefined) {
+    const row = await db.prepare("SELECT segment_count FROM episodes WHERE episode = ?")
+      .bind(input.episode).first<{ segment_count: number }>();
+    if (!row) note += ` Episode ${input.episode} is not in the archive.`;
+    else if (!row.segment_count) note += ` Episode ${input.episode} has no transcript yet.`;
   }
   return { query: input.query, results, note };
 }
@@ -200,6 +234,38 @@ export async function searchEpisodes(db: D1Database, input: SearchInput) {
       cite: cite(r.canonical_url),
     })),
     note: "Cite each result's url.",
+  };
+}
+
+// Browses the archive by date, for questions a text query cannot express ("latest episode").
+export async function listEpisodes(
+  db: D1Database,
+  input: { limit: number; offset: number; season?: number },
+) {
+  const where = input.season === undefined ? "" : "WHERE season = ?";
+  const season = input.season === undefined ? [] : [input.season];
+  const total = (await db.prepare(`SELECT count(*) AS n FROM episodes ${where}`)
+    .bind(...season).first<{ n: number }>())?.n ?? 0;
+  const rows = (await db.prepare(`
+    SELECT episode, season, title, published_at, duration_seconds, guests_json,
+      segment_count, canonical_url
+    FROM episodes ${where} ORDER BY published_at DESC, episode DESC LIMIT ? OFFSET ?
+  `).bind(...season, input.limit, input.offset).all<EpisodeRow>()).results;
+  return {
+    total,
+    results: rows.map(r => ({
+      episode: r.episode,
+      season: r.season,
+      title: r.title,
+      published_at: r.published_at,
+      duration: duration(r.duration_seconds),
+      guests: guestStrings(guests(r.guests_json)),
+      has_transcript: r.segment_count > 0,
+      url: r.canonical_url,
+      cite: cite(r.canonical_url),
+    })),
+    has_more: input.offset + rows.length < total,
+    note: "Newest first. Cite each result's url.",
   };
 }
 
@@ -278,7 +344,9 @@ export async function getEpisode(
     segment_count: r.segment_count,
     url: r.canonical_url,
     cite: cite(r.canonical_url),
-    note: "The transcript is on the episode page. Use search_transcripts or get_transcript_excerpt for passages.",
+    note: r.segment_count
+      ? "The transcript is on the episode page. Use search_transcripts or get_transcript_excerpt for passages."
+      : "This episode has no transcript yet, so the transcript tools return nothing for it.",
   };
 }
 
@@ -354,6 +422,7 @@ export async function getTranscriptExcerpt(
       seconds: row.seconds,
       speaker: row.speaker,
       text: cap(row.text, 1499),
+      ...(isSponsorRead(row.text) ? { sponsor_read: true } : {}),
       url: row.url,
       ...(row.text.length > 1499 ? { truncated: true } : {}),
     })),

@@ -265,6 +265,13 @@ spells Qwen as "Quen" and "Quinn" while its summary and chapter titles spell it 
 0.4 came from comparing 0, 0.25 and 0.5 on the queries below: 0.25 left episode 70 above 48 for the
 Block query; 0.4 and 0.5 both matched, and 0.4 keeps more weight on the passage itself.
 
+`role` and `speaker` are FTS5 filters on the speaker column inside the `MATCH`, not a filter on the
+results. The 100-candidate cap applies after them, so host passages cannot crowd out a guest's. `role`
+is then checked against the episode's guest list, since the index only knows the label. On the
+11,040-segment corpus (local D1, 2026-12-30), `role: "guest"` read 781 rows for "agent memory" against
+1,091 unfiltered, and 5,398 against 7,762 for "how do teams evaluate LLM agents in production".
+Unfiltered, 7 of the top 8 passages for "agent memory" were the host's, one of them a sponsor read.
+
 `npm run eval` checks the full corpus (expected top episode per query, as of 2026-10-14):
 
 | Query | Top 3 (episode #anchor) |

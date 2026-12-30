@@ -1,6 +1,6 @@
 # Chain of Thought plugin for ChatGPT and Codex
 
-This package connects to https://mcp.chainofthought.show/mcp, a public, read-only Streamable HTTP server. It needs no account, authentication headers, or API key. Tools: `search_transcripts`, `search_episodes`, `get_episode`, and `get_transcript_excerpt`.
+This package connects to https://mcp.chainofthought.show/mcp, a public, read-only Streamable HTTP server. It needs no account, authentication headers, or API key. Tools: `search_transcripts`, `search_episodes`, `list_episodes`, `get_episode`, and `get_transcript_excerpt`.
 
 ## Build and validate
 

@@ -103,7 +103,7 @@ it("lists annotated tools and serves health without a database query", async () 
   const body = JSON.parse(json) as {
     result: { tools: { annotations: Record<string, boolean> }[] };
   };
-  expect(body.result.tools).toHaveLength(4);
+  expect(body.result.tools).toHaveLength(5);
   for (const tool of body.result.tools) {
     expect(tool.annotations).toMatchObject({
       readOnlyHint: true,
@@ -185,11 +185,22 @@ it("reuses normalized tool results from the Workers cache without D1 reads", asy
     expect(saved.size).toBe(1);
     expect(saved.values().next().value?.headers.get("cache-control"))
       .toBe("public, max-age=3600");
+    // A different filter is a different cached result.
+    for (const role of ["guest", "host"]) {
+      const response = await worker.fetch(requestFor("tools/call", {
+        name: "search_transcripts", arguments: { query: "portable memory", limit: 2, role },
+      }), env, ctx);
+      const text = await response.text();
+      expect(text).toContain(`\\"role\\":\\"${role}\\"`);
+      expect(text).not.toContain(`\\"role\\":\\"${role === "guest" ? "host" : "guest"}\\"`);
+    }
+    expect(saved.size).toBe(3);
+    const filtered = shim.preparedSql.length;
     const rejected = await worker.fetch(requestFor("tools/call", {
       name: "search_transcripts", arguments: { query: "like", limit: 2 },
     }), env, ctx);
     expect(await rejected.text()).toContain("no searchable words");
-    expect(shim.preparedSql).toHaveLength(count);
+    expect(shim.preparedSql).toHaveLength(filtered);
   } finally {
     vi.unstubAllGlobals();
     shim.close();
