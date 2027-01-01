@@ -37,6 +37,10 @@ describe("FTS sanitizer", () => {
   });
 
   it("drops words that only frame the question", () => {
+    for (const verb of ["discussing", "mentioning"]) {
+      expect(buildFtsQuery(`What was Charity Majors ${verb} about observability?`)?.terms)
+        .toEqual(['"charity"', '"majors"', '"observability"']);
+    }
     expect(buildFtsQuery("What did Charity Majors say about observability?")?.all)
       .toBe('"charity" "majors" "observability"');
     expect(buildFtsQuery("episodes about agent memory")?.all).toBe('"agent" "memory"');

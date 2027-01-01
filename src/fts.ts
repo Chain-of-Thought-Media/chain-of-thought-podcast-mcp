@@ -8,7 +8,8 @@ const STOP = new Set([
   // Words that frame a question ("what did X say about Y", "episodes about Y").
   // Speakers rarely repeat them in the passage that answers it.
   "say", "says", "said", "saying", "talk", "talks", "talked", "talking",
-  "discuss", "discusses", "discussed", "mention", "mentions", "mentioned",
+  "discuss", "discusses", "discussed", "discussing",
+  "mention", "mentions", "mentioned", "mentioning",
   "episode", "episodes",
 ]);
 
