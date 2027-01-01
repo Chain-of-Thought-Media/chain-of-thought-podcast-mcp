@@ -17,7 +17,7 @@ This read-only Model Context Protocol server lets AI agents and coding assistant
 
 ### How search ranks results
 
-Transcript search uses BM25 over passages, with a boost for passages from episodes whose title, guests, chapter titles or summary match the query. Passages containing all query words come before passages containing some. Near-identical passages, such as sponsor reads repeated across episodes, collapse to one result.
+Transcript search uses BM25 over passages, with a boost for passages from episodes whose title, guests, chapter titles or summary match the query. Passages containing all query words come before passages containing some. Words that only frame a question, such as "say", "discussed" or "episodes", are ignored, and passages under 200 characters rank lower so one-word replies don't crowd out answers. Near-identical passages, such as sponsor reads repeated across episodes, collapse to one result.
 
 A `search_transcripts` result has this shape (text values abbreviated):
 
