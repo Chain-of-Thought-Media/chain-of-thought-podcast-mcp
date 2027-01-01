@@ -10,14 +10,21 @@ This read-only Model Context Protocol server lets AI agents and coding assistant
 
 | Tool | Inputs | Returns |
 | --- | --- | --- |
-| `search_transcripts` | `query` (up to 200 characters), `limit` (1–20, default 8), optional `episode` (1–9999) | Ranked passages with episode, guests, speaker, timestamp, snippet, moment URL and citation. |
+| `search_transcripts` | `query` (up to 200 characters), `limit` (1–20, default 8), optional `episode` (1–9999), `role` (`guest` or `host`) and `speaker` (a name, up to 100 characters) | Ranked passages with episode, guests, speaker, role, timestamp, snippet, moment URL and citation. |
 | `search_episodes` | `query` (up to 200 characters), `limit` (1–20, default 8) | Ranked episodes with date, guests, summary, matching chapters, URL and citation. |
+| `list_episodes` | `limit` (1–50, default 10), `offset` (default 0), optional `season` | Episodes newest first with date, duration, guests, URL and citation, plus `total` and `has_more`. |
 | `get_episode` | `episode` (1–9999) or `slug` (up to 300 characters, including a full episode URL) | Metadata, guests, chapters and episode, YouTube and audio links. |
 | `get_transcript_excerpt` | `episode` (1–9999), optional `at` (a `segment_index` from search results, a passage URL or its `#t-` anchor, `m:ss` or `h:mm:ss`), `before` (0–5, default 2), `after` (0–10, default 5) | Up to 16 consecutive segments with individual URLs, plus anchor and pagination flags. |
 
 ### How search ranks results
 
 Transcript search uses BM25 over passages, with a boost for passages from episodes whose title, guests, chapter titles or summary match the query. Passages containing all query words come before passages containing some. Words that only frame a question, such as "say", "discussed" or "episodes", are ignored, and passages under 200 characters rank lower so one-word replies don't crowd out answers. Near-identical passages, such as sponsor reads repeated across episodes, collapse to one result.
+
+### Who is speaking
+
+Each passage has a `role`: `guest` when the speaker is one of that episode's listed guests, `host` for Conor Bronsdon, and `other` for everyone else (early co-hosts, narrators, unattributed voices). Set `role` to `guest` for what guests said: without it, the host's introductions and questions often rank first because they name the topic. `speaker` finds one person across every episode, and accents are optional.
+
+A passage that opens a paid sponsor read has `"sponsor_read": true`. The flag comes from the transcript's wording, so it can miss an unusual read, and it does not mark episodes that are themselves sponsored.
 
 A `search_transcripts` result has this shape (text values abbreviated):
 
@@ -28,6 +35,7 @@ A `search_transcripts` result has this shape (text values abbreviated):
   "guests": ["…"],
   "published_at": "…",
   "speaker": "…",
+  "role": "guest",
   "time": "…",
   "seconds": 29,
   "segment_index": 2,
@@ -50,7 +58,7 @@ These steps follow each vendor's docs as of 2026-10-14. The endpoint must be dep
 In a Claude Code session, add this repository as a plugin marketplace and install the plugin:
 
 ```text
-/plugin marketplace add conorbronsdon/chain-of-thought-podcast-mcp
+/plugin marketplace add Chain-of-Thought-Media/chain-of-thought-podcast-mcp
 /plugin install chain-of-thought-podcast@chain-of-thought-podcast-mcp
 ```
 

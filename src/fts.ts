@@ -21,6 +21,15 @@ const FILLERS = new Set([
   "literally", "totally", "pretty", "maybe", "well", "so", "you",
 ]);
 
+// Builds a filter on the speaker column from the words of a name. Every word must match,
+// and none is dropped as a stop word, because names such as "May" or "Will" are words too.
+export function speakerFilter(name: string): string | null {
+  const words = name.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.length
+    ? `speaker : (${words.slice(0, 8).map(word => `"${word}"`).join(" AND ")})`
+    : null;
+}
+
 // Quotes sanitized terms so user syntax cannot reach FTS MATCH directly.
 export function buildFtsQuery(input: string): {
   all: string;

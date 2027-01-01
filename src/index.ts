@@ -79,9 +79,10 @@ export default {
           "Read-only MCP server for searching and citing the Chain of Thought podcast archive, "
             + "hosted by Conor Bronsdon.",
           `Endpoint: ${url.origin}/mcp (Streamable HTTP)`,
-          "Tools: search_transcripts, search_episodes, get_episode, get_transcript_excerpt",
+          "Tools: search_transcripts, search_episodes, list_episodes, get_episode, "
+            + "get_transcript_excerpt",
           "Podcast: https://chainofthought.show",
-          "README: https://github.com/conorbronsdon/chain-of-thought-podcast-mcp#readme",
+          "README: https://github.com/Chain-of-Thought-Media/chain-of-thought-podcast-mcp#readme",
           "Cite the episode pages on chainofthought.show, not this server.",
         ].join("\n");
         return new Response(request.method === "HEAD" ? null : body, { headers: plain });

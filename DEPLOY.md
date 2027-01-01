@@ -36,7 +36,7 @@ Expected results:
 - `/health` returns `ok`.
 - `/` returns the server description.
 - The legacy `initialize` request answers 200 with an SSE `event: message` carrying `serverInfo.name` `chain-of-thought-podcast`.
-- The stateless 2026-07-28 `tools/list` answers 200 with JSON listing four tools.
+- The stateless 2026-07-28 `tools/list` answers 200 with JSON listing five tools.
 - `npm run query` prints ranked passages.
 
 ### Change the citation skill

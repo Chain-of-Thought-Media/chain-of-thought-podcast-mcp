@@ -81,10 +81,11 @@ afterAll(async () => {
 });
 
 describe("live MCP fixture", () => {
-  it("lists four annotated tools on both clients", async () => {
+  it("lists five annotated tools on both clients", async () => {
     const tools = (await modern.listTools()).tools;
     expect(tools.map(tool => tool.name).sort()).toEqual([
-      "get_episode", "get_transcript_excerpt", "search_episodes", "search_transcripts",
+      "get_episode", "get_transcript_excerpt", "list_episodes", "search_episodes",
+      "search_transcripts",
     ]);
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({
@@ -94,7 +95,7 @@ describe("live MCP fixture", () => {
         openWorldHint: false,
       });
     }
-    expect((await legacy.listTools()).tools).toHaveLength(4);
+    expect((await legacy.listTools()).tools).toHaveLength(5);
   });
 
   it("finds real transcript passages and filters by episode", async () => {
@@ -127,6 +128,18 @@ describe("live MCP fixture", () => {
       arguments: { query: episodeTwoQuery, episode: 2 },
     });
     expect(old.isError).not.toBe(true);
+  });
+
+  it("filters by role and lists the newest episode first", async () => {
+    const guest = await call("search_transcripts", { query: "agents", role: "guest" });
+    const results = guest.value?.results as { role: string; speaker: string }[];
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.every(row => row.role === "guest" && row.speaker !== "Conor Bronsdon"))
+      .toBe(true);
+    assertSearchCites(guest.value);
+    const list = await call("list_episodes", { limit: 1 });
+    expect(list.value).toMatchObject({ total: 3, has_more: true });
+    expect((list.value?.results as { episode: number }[])[0].episode).toBe(77);
   });
 
   it("returns real guests, chapters, links and excerpt", async () => {

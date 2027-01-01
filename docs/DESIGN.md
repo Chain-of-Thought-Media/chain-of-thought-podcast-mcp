@@ -246,6 +246,13 @@ about N/24 days (77 episodes took about 3.2 days at launch), so corrections that
 
 ## 6. Search ranking
 
+`role` and `speaker` are FTS5 filters on the speaker column inside the `MATCH`, not a filter on the
+results. The 100-candidate cap applies after them, so host passages cannot crowd out a guest's. `role`
+is then checked against the episode's guest list, since the index only knows the label. On the
+11,040-segment corpus (local D1, 2026-12-30), `role: "guest"` read 781 rows for "agent memory" against
+1,091 unfiltered, and 5,398 against 7,762 for "how do teams evaluate LLM agents in production".
+Unfiltered, 7 of the top 8 passages for "agent memory" were the host's, one of them a sponsor read.
+
 `search_transcripts` ranks passages with FTS5 `bm25(segments_fts, 1.0, 0.25)` (text weighted over
 speaker) plus `0.4 × bm25(episodes_fts, 8.0, 6.0, 3.0, 1.0)` for the passage's episode when the
 episode's title, guests, chapter titles or summary match the query. The episode boost uses up to four

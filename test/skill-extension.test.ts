@@ -88,8 +88,9 @@ it("rejects an unknown skill and an unknown cursor as invalid params", async () 
 });
 
 const TOOLS = [
-  ["search_transcripts", ["query", "limit", "episode"]],
+  ["search_transcripts", ["query", "limit", "episode", "role", "speaker"]],
   ["search_episodes", ["query", "limit"]],
+  ["list_episodes", ["limit", "offset", "season"]],
   ["get_episode", ["episode", "slug"]],
   ["get_transcript_excerpt", ["episode", "at", "before", "after"]],
 ];
