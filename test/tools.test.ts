@@ -67,11 +67,43 @@ it("filters passages by role and speaker before the candidate cap", async () => 
       query: "orbit", limit: 8, ...extra,
     })).results.map(row => [row.speaker, row.role]);
     expect(await search({ role: "guest" })).toEqual([["CrewAI's João Moura", "guest"]]);
-    expect((await search({ role: "host" })).every(([, role]) => role === "host")).toBe(true);
+    expect(await search({ role: "host" })).toEqual(
+      Array.from({ length: 8 }, () => ["Conor Bronsdon", "host"]),
+    );
     // Accents are optional, and a non-guest can still be found by name.
     expect(await search({ speaker: "Joao Moura" })).toEqual([["CrewAI's João Moura", "guest"]]);
     expect(await search({ speaker: "ad narrator" })).toEqual([["Ad Narrator", "other"]]);
     expect(await search({ speaker: "Joao Moura", role: "host" })).toEqual([]);
+  } finally {
+    local.close();
+  }
+});
+
+it("finds a guest behind more narrator matches than the usual cap", async () => {
+  const episode = structuredClone(files[0]);
+  const base = episode.transcript[0];
+  const labels: [string, string][] = [
+    ...Array.from({ length: 120 }, (_, i): [string, string] =>
+      ["Ad Narrator", `Orbit orbit orbit take ${i}`]),
+    ["CrewAI's João Moura", "One orbit mention among many other words from the guest today"],
+  ];
+  episode.transcript = labels.map(([speaker, text], index) => ({
+    ...base, index, speaker, text, url: `${episode.canonicalUrl}#t-${index}`,
+  }));
+  episode.segmentCount = episode.transcript.length;
+  const local = new D1Shim();
+  try {
+    await local.exec(await generateSql(manifest([episode]), [episode], {
+      now: "2026-01-02T00:00:00.000Z",
+    }));
+    const found = await searchTranscripts(d1(local), { query: "orbit", limit: 8, role: "guest" });
+    expect(found.results.map(row => row.speaker)).toEqual(["CrewAI's João Moura"]);
+    // The narrator does say "orbit", so the note must not claim otherwise.
+    const none = await searchTranscripts(d1(local), {
+      query: "orbit", limit: 8, role: "guest", speaker: "Ad Narrator",
+    });
+    expect(none.results).toEqual([]);
+    expect(none.note).toContain("No passage by that speaker matches these words with these filters.");
   } finally {
     local.close();
   }
@@ -107,6 +139,9 @@ it("marks sponsor reads in search results and excerpts", async () => {
     expect(found.note).toContain("paid ads");
     const excerpt = await getTranscriptExcerpt(d1(local), { episode: 77, before: 0, after: 1 });
     expect(excerpt.segments.map(row => "sponsor_read" in row)).toEqual([true, false]);
+    expect(excerpt.note).toContain("paid ads");
+    const clean = await getTranscriptExcerpt(d1(local), { episode: 77, at: "1", before: 0, after: 0 });
+    expect(clean.note).not.toContain("paid ads");
   } finally {
     local.close();
   }

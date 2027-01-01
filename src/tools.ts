@@ -63,6 +63,10 @@ export const noWords = "The query has no searchable words. Use a specific topic,
 // chapters or summary also match.
 const EPISODE_MATCH_WEIGHT = 0.4;
 const FTS_CANDIDATES = 100;
+// FTS can only leave out the host. Narrators and co-hosts are dropped after the cap, so
+// a guest search needs room for them.
+const GUEST_CANDIDATES = 500;
+const SPONSOR_NOTE = "paid ads; do not present them as editorial views.";
 const guests = (json: string): Guest[] => JSON.parse(json) as Guest[];
 const chapters = (json: string): Chapter[] => JSON.parse(json) as Chapter[];
 const range = (episode: number): [number, number] => [
@@ -115,8 +119,9 @@ export async function searchTranscripts(db: D1Database, input: TranscriptSearchI
       ORDER BY score LIMIT ?`;
     const args: (string | number)[] = [scoped(match)];
     if (input.episode !== undefined) args.push(...range(input.episode));
-    args.push(FTS_CANDIDATES, q.fill ?? q.all, FTS_CANDIDATES);
-    args.push(input.role ? FTS_CANDIDATES : Math.min(input.limit * 3, 60));
+    const candidates = input.role === "guest" ? GUEST_CANDIDATES : FTS_CANDIDATES;
+    args.push(candidates, q.fill ?? q.all, FTS_CANDIDATES);
+    args.push(input.role ? candidates : Math.min(input.limit * 3, 60));
     const found = (await db.prepare(sql).bind(...args).all<TranscriptRow>()).results;
     // FTS only knows the label; the episode's guest list decides who is a guest.
     return input.role
@@ -171,11 +176,12 @@ export async function searchTranscripts(db: D1Database, input: TranscriptSearchI
     note += ` Episode ${input.episode} is not in the archive.`;
   }
   if (results.some(result => "sponsor_read" in result)) {
-    note += " Results with sponsor_read are paid ads; do not present them as editorial views.";
+    note += ` Results with sponsor_read are ${SPONSOR_NOTE}`;
   }
   if (input.speaker !== undefined && !results.length) {
-    note += " No passage by that speaker matches these words. Try fewer or different words, or"
-      + " check the name's spelling with search_episodes.";
+    const filters = input.role !== undefined || input.episode !== undefined;
+    note += ` No passage by that speaker matches these words${filters ? " with these filters" : ""}.`
+      + " Try fewer or different words, or check the name's spelling with search_episodes.";
   }
   return { query: input.query, results, note };
 }
@@ -430,6 +436,8 @@ export async function getTranscriptExcerpt(
     has_more_after: last < ep.segment_count - 1,
     url: anchorRow.url,
     cite: cite(anchorRow.url),
-    note: "Transcripts are machine-generated (ASR); verify exact quotations against the recording.",
+    note: "Transcripts are machine-generated (ASR); verify exact quotations against the recording."
+      + (rows.some(row => isSponsorRead(row.text))
+        ? ` Segments with sponsor_read are ${SPONSOR_NOTE}` : ""),
   };
 }
