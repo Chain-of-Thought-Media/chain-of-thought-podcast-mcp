@@ -67,6 +67,10 @@ const FTS_CANDIDATES = 100;
 // a guest search needs room for them.
 const GUEST_CANDIDATES = 500;
 const SPONSOR_NOTE = "paid ads; do not present them as editorial views.";
+// bm25 favors short rows, and every turn matches its speaker's name. Without this
+// a guest's name ranks "Yep." above what they said. Passages shorter than this many
+// characters score in proportion to their length.
+const FULL_PASSAGE_CHARS = 200;
 const guests = (json: string): Guest[] => JSON.parse(json) as Guest[];
 const chapters = (json: string): Chapter[] => JSON.parse(json) as Chapter[];
 const range = (episode: number): [number, number] => [
@@ -96,7 +100,8 @@ export async function searchTranscripts(db: D1Database, input: TranscriptSearchI
   const find = async (match: string): Promise<TranscriptRow[]> => {
     const sql = `
       WITH hits AS MATERIALIZED (
-        SELECT rowid, bm25(segments_fts, 1.0, 0.25) AS score,
+        SELECT rowid, bm25(segments_fts, 1.0, 0.25)
+            * min(1.0, length(segments_fts.text) / ${FULL_PASSAGE_CHARS}.0) AS score,
           snippet(segments_fts, 0, '', '', '…', 64) AS excerpt
         FROM segments_fts WHERE segments_fts MATCH ?
           ${input.episode === undefined ? "" : "AND rowid BETWEEN ? AND ?"}
@@ -168,12 +173,15 @@ export async function searchTranscripts(db: D1Database, input: TranscriptSearchI
   }));
   let note = "Transcripts are machine-generated (ASR); verify quotations against the "
     + "recording. Cite each result's url.";
-  if (
-    input.episode !== undefined
-    && !(await db.prepare("SELECT episode FROM episodes WHERE episode = ?")
-      .bind(input.episode).first())
-  ) {
-    note += ` Episode ${input.episode} is not in the archive.`;
+  if (input.episode !== undefined) {
+    const ep = await db.prepare("SELECT segment_count FROM episodes WHERE episode = ?")
+      .bind(input.episode).first<{ segment_count: number }>();
+    if (!ep) {
+      note += ` Episode ${input.episode} is not in the archive.`;
+    } else if (ep.segment_count === 0) {
+      note += ` Episode ${input.episode} has no transcript in the archive yet, so no search`
+        + " can match it. Use get_episode for its summary and chapters.";
+    }
   }
   if (results.some(result => "sponsor_read" in result)) {
     note += ` Results with sponsor_read are ${SPONSOR_NOTE}`;
@@ -351,7 +359,9 @@ export async function getEpisode(
     segment_count: r.segment_count,
     url: r.canonical_url,
     cite: cite(r.canonical_url),
-    note: "The transcript is on the episode page. Use search_transcripts or get_transcript_excerpt for passages.",
+    note: r.segment_count === 0
+      ? "This episode has no transcript in the archive yet, so search_transcripts and get_transcript_excerpt return nothing for it."
+      : "The transcript is on the episode page. Use search_transcripts or get_transcript_excerpt for passages.",
   };
 }
 
@@ -375,7 +385,7 @@ export async function getTranscriptExcerpt(
   }>();
   if (!ep) throw new ToolInputError(`No episode ${input.episode}.`);
   if (ep.segment_count === 0) {
-    throw new ToolInputError(`Episode ${input.episode} has no transcript segments.`);
+    throw new ToolInputError(`Episode ${input.episode} has no transcript in the archive yet. Use get_episode for its summary and chapters.`);
   }
 
   let anchor = parsed.kind === "anchor" ? 0 : parsed.value;

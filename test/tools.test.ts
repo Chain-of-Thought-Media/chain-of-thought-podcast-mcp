@@ -233,6 +233,62 @@ it("boosts matching episode metadata while keeping all-term hits before any-term
   expect(new Set(mixed.map(row => row.url)).size).toBe(mixed.length);
 });
 
+it("ranks what a guest said above their one-word replies", async () => {
+  const episode = structuredClone(files[1]);
+  const guest = episode.guests[0].name;
+  const answer = "We trace every request through the pipeline because dashboards alone never "
+    + "told us which step was slow, and the team stopped guessing once they could see it.";
+  const texts = ["Yep.", "But", "Right.", answer, "So I", "Observability matters most when it "
+    + "is part of how the team ships, not something bolted on after an outage happens."];
+  episode.transcript = texts.map((text, index) => ({
+    ...structuredClone(episode.transcript[0]),
+    index, text, speaker: guest, url: `${episode.canonicalUrl}#t-${index}`,
+  }));
+  episode.segmentCount = texts.length;
+  const local = new D1Shim();
+  try {
+    await local.exec(await generateSql(manifest([episode]), [episode], {
+      now: "2026-01-02T00:00:00.000Z",
+    }));
+    const byName = (await searchTranscripts(d1(local), { query: guest, limit: 2 })).results;
+    expect(byName.map(row => row.segment_index).sort()).toEqual([3, 5]);
+
+    const question = (await searchTranscripts(d1(local), {
+      query: `What did ${guest} say about observability?`, limit: 2,
+    })).results;
+    expect(question[0]).toMatchObject({ segment_index: 5, match: "all_terms" });
+    expect(question[1].segment_index).toBe(3);
+  } finally {
+    local.close();
+  }
+});
+
+it("says when an episode has no transcript yet", async () => {
+  const episode = structuredClone(files[1]);
+  episode.transcript = [];
+  episode.segmentCount = 0;
+  episode.hasTranscript = false;
+  const local = new D1Shim();
+  try {
+    await local.exec(await generateSql(manifest([episode]), [episode], {
+      now: "2026-01-02T00:00:00.000Z",
+    }));
+    const search = await searchTranscripts(d1(local), {
+      query: "database", limit: 8, episode: episode.episode,
+    });
+    expect(search.results).toHaveLength(0);
+    expect(search.note).toContain(`Episode ${episode.episode} has no transcript`);
+    const metadata = await getEpisode(d1(local), { episode: episode.episode });
+    expect(metadata.note).toContain("no transcript");
+    expect(metadata.note).not.toContain("is on the episode page");
+    await expect(getTranscriptExcerpt(d1(local), {
+      episode: episode.episode, before: 2, after: 5,
+    })).rejects.toThrow(/no transcript.*get_episode/u);
+  } finally {
+    local.close();
+  }
+});
+
 it("collapses identical passages repeated across episodes", async () => {
   const repeated = files.map(file => {
     const copy = structuredClone(file);
